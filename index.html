@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GitHub 3D Universe</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --cyan:#00ffe7;--violet:#a855f7;--amber:#fbbf24;--red:#f43f5e;
+  --bg:#050811;--panel:rgba(5,10,25,0.88);--glow:rgba(0,255,231,0.22);
+  --txt:#e2e8f0;--muted:#64748b;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:'Space Mono',monospace}
+#three-canvas{position:fixed;inset:0;z-index:0;display:block}
+#app{position:fixed;inset:0;z-index:10;pointer-events:none}
+
+#topbar{display:flex;align-items:center;gap:12px;padding:12px 20px;
+  background:var(--panel);border-bottom:1px solid var(--glow);
+  backdrop-filter:blur(18px);pointer-events:all;flex-wrap:wrap}
+.logo{font-family:'Syne',sans-serif;font-size:17px;font-weight:800;color:var(--cyan);
+  letter-spacing:.06em;text-shadow:0 0 18px rgba(0,255,231,.55);white-space:nowrap}
+.search-wrap{display:flex;gap:8px;align-items:center;flex:1;min-width:200px;max-width:540px}
+.mode-toggle{display:flex;gap:3px;background:rgba(255,255,255,.04);
+  border:1px solid var(--glow);border-radius:8px;padding:3px}
+.mode-btn{font-family:'Space Mono',monospace;font-size:10px;font-weight:700;
+  padding:5px 11px;border-radius:5px;border:none;cursor:pointer;
+  color:var(--muted);background:transparent;transition:all .2s;letter-spacing:.05em}
+.mode-btn.active{background:var(--cyan);color:#050811;box-shadow:0 0 10px rgba(0,255,231,.4)}
+#search-input{flex:1;background:rgba(255,255,255,.04);border:1px solid var(--glow);
+  border-radius:8px;color:var(--txt);font-family:'Space Mono',monospace;font-size:12px;
+  padding:8px 12px;outline:none;transition:border-color .2s,box-shadow .2s;min-width:100px}
+#search-input::placeholder{color:var(--muted)}
+#search-input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,255,231,.1)}
+#search-btn{font-family:'Space Mono',monospace;font-size:11px;font-weight:700;
+  padding:8px 16px;border-radius:8px;border:1px solid var(--cyan);
+  background:rgba(0,255,231,.08);color:var(--cyan);cursor:pointer;
+  transition:all .2s;white-space:nowrap}
+#search-btn:hover{background:rgba(0,255,231,.18);box-shadow:0 0 14px rgba(0,255,231,.3)}
+#search-btn:disabled{opacity:.4;cursor:not-allowed}
+.xr-btn{font-family:'Space Mono',monospace;font-size:10px;font-weight:700;
+  padding:8px 13px;border-radius:8px;border:1px solid var(--violet);
+  background:rgba(168,85,247,.1);color:var(--violet);cursor:pointer;
+  transition:all .2s;white-space:nowrap}
+.xr-btn:hover{background:rgba(168,85,247,.2);box-shadow:0 0 14px rgba(168,85,247,.3)}
+.xr-btn.active-xr{background:rgba(168,85,247,.35);animation:xrpulse 1.5s infinite}
+@keyframes xrpulse{0%,100%{box-shadow:0 0 20px rgba(168,85,247,.5)}50%{box-shadow:0 0 35px rgba(168,85,247,.8)}}
+
+#sidebar{position:absolute;right:0;top:53px;width:290px;height:calc(100% - 53px);
+  background:var(--panel);border-left:1px solid var(--glow);backdrop-filter:blur(18px);
+  padding:18px;overflow-y:auto;pointer-events:all;
+  transform:translateX(100%);transition:transform .35s cubic-bezier(.22,1,.36,1)}
+#sidebar.open{transform:translateX(0)}
+.s-label{font-size:9px;font-weight:700;color:var(--cyan);letter-spacing:.16em;
+  text-transform:uppercase;margin-bottom:8px;padding-bottom:5px;
+  border-bottom:1px solid var(--glow);margin-top:4px}
+.s-section{margin-bottom:20px}
+.stat-row{display:flex;justify-content:space-between;align-items:center;
+  padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.sk{font-size:11px;color:var(--muted)}.sv{font-size:11px;font-weight:700;color:var(--txt)}
+.sv.c{color:var(--cyan)}.sv.v{color:var(--violet)}.sv.a{color:var(--amber)}
+.av-wrap{display:flex;align-items:center;gap:11px;margin-bottom:14px}
+.av-ring{width:50px;height:50px;border-radius:50%;border:2px solid var(--cyan);
+  box-shadow:0 0 18px rgba(0,255,231,.35);overflow:hidden;flex-shrink:0}
+.av-ring img{width:100%;height:100%;object-fit:cover}
+.av-name{font-family:'Syne',sans-serif;font-size:15px;font-weight:700;color:var(--txt)}
+.av-login{font-size:11px;color:var(--cyan)}
+.repo-item{padding:9px 11px;border-radius:7px;border:1px solid rgba(255,255,255,.06);
+  margin-bottom:7px;cursor:pointer;transition:all .18s;background:rgba(255,255,255,.02)}
+.repo-item:hover{border-color:var(--cyan);background:rgba(0,255,231,.05)}
+.repo-item.sel{border-color:var(--violet);background:rgba(168,85,247,.08)}
+.rn{font-family:'Syne',sans-serif;font-size:12px;font-weight:600;color:var(--txt);margin-bottom:3px}
+.rm{display:flex;gap:10px}.rm span{font-size:10px;color:var(--muted)}
+.ldot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:3px;vertical-align:middle}
+
+#tip{position:fixed;background:var(--panel);border:1px solid var(--glow);border-radius:9px;
+  padding:9px 13px;font-size:11px;color:var(--txt);pointer-events:none;
+  backdrop-filter:blur(18px);max-width:200px;opacity:0;transition:opacity .12s;
+  z-index:100;box-shadow:0 0 20px rgba(0,255,231,.12)}
+#tip.show{opacity:1}
+.tn{font-weight:700;color:var(--cyan);margin-bottom:3px;font-size:12px}
+.tr{color:var(--muted);margin-top:2px}.tr span{color:var(--txt)}
+
+#hud{position:absolute;bottom:24px;left:20px;display:flex;gap:8px;
+  align-items:center;pointer-events:all;flex-wrap:wrap}
+.hpill{font-size:10px;font-weight:700;padding:5px 11px;border-radius:18px;
+  border:1px solid var(--glow);background:var(--panel);color:var(--muted);
+  backdrop-filter:blur(12px);cursor:pointer;transition:all .18s;letter-spacing:.05em}
+.hpill:hover{color:var(--cyan);border-color:var(--cyan)}
+.hpill.active{color:var(--cyan);border-color:var(--cyan);box-shadow:0 0 10px rgba(0,255,231,.2)}
+
+#loading{position:fixed;inset:0;z-index:200;background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  transition:opacity .5s}
+#loading.hidden{opacity:0;pointer-events:none}
+.lring{width:44px;height:44px;border-radius:50%;border:2px solid rgba(0,255,231,.18);
+  border-top-color:var(--cyan);animation:spin .75s linear infinite}
+.ltxt{font-size:12px;color:var(--cyan);letter-spacing:.1em}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+#empty{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;pointer-events:none;gap:12px}
+.et{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;color:rgba(255,255,255,.07)}
+.es{font-size:12px;color:var(--muted);text-align:center}
+
+#toast{position:fixed;bottom:72px;left:50%;transform:translateX(-50%);
+  padding:9px 18px;border-radius:8px;font-size:11px;z-index:300;
+  opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+#toast.err{background:rgba(244,63,94,.15);border:1px solid var(--red);color:var(--red)}
+#toast.ok{background:rgba(0,255,231,.1);border:1px solid var(--cyan);color:var(--cyan)}
+#toast.show{opacity:1}
+
+#xr-overlay{position:fixed;inset:0;z-index:5;display:none;
+  align-items:center;justify-content:center;pointer-events:none}
+#xr-overlay.show{display:flex}
+#xr-hud{background:var(--panel);border:1px solid var(--violet);border-radius:12px;
+  padding:14px 20px;font-size:11px;color:var(--violet);text-align:center;
+  line-height:1.9;backdrop-filter:blur(18px);pointer-events:all}
+#xr-hud strong{color:#c084fc;display:block;font-size:13px;margin-bottom:4px}
+#xr-exit-btn{margin-top:10px;font-family:'Space Mono',monospace;font-size:11px;font-weight:700;
+  padding:7px 16px;border-radius:7px;border:1px solid var(--violet);
+  background:rgba(168,85,247,.2);color:var(--violet);cursor:pointer}
+
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--glow);border-radius:2px}
+</style>
+</head>
+<body>
+
+<canvas id="three-canvas"></canvas>
+
+<div id="loading">
+  <div class="lring"></div>
+  <div class="ltxt" id="ltxt">INITIALIZING 3D ENGINE</div>
+</div>
+
+<div id="app">
+  <div id="topbar">
+    <div class="logo">⬡ GITHUB·XR</div>
+    <div class="search-wrap">
+      <div class="mode-toggle">
+        <button class="mode-btn active" data-mode="profile">PROFILE</button>
+        <button class="mode-btn" data-mode="repo">REPO</button>
+      </div>
+      <input id="search-input" type="text" placeholder="e.g. torvalds" spellcheck="false"/>
+      <button id="search-btn">SCAN ›</button>
+    </div>
+    <button class="xr-btn" id="xr-btn">⬡ ENTER XR</button>
+  </div>
+
+  <div id="sidebar">
+    <div class="s-section" id="sec-profile" style="display:none">
+      <div class="av-wrap">
+        <div class="av-ring"><img id="av-img" src="" alt=""/></div>
+        <div><div class="av-name" id="av-name"></div><div class="av-login" id="av-login"></div></div>
+      </div>
+      <div class="s-label">PROFILE STATS</div>
+      <div class="stat-row"><span class="sk">Repositories</span><span class="sv c" id="st-repos"></span></div>
+      <div class="stat-row"><span class="sk">Followers</span><span class="sv v" id="st-followers"></span></div>
+      <div class="stat-row"><span class="sk">Following</span><span class="sv" id="st-following"></span></div>
+      <div class="stat-row"><span class="sk">Member since</span><span class="sv" id="st-since"></span></div>
+    </div>
+    <div class="s-section" id="sec-repos" style="display:none">
+      <div class="s-label">REPOSITORIES</div>
+      <div id="repo-list"></div>
+    </div>
+    <div class="s-section" id="sec-repodetail" style="display:none">
+      <div class="s-label">REPO DETAILS</div>
+      <div class="stat-row"><span class="sk">Stars</span><span class="sv a" id="rd-stars"></span></div>
+      <div class="stat-row"><span class="sk">Forks</span><span class="sv v" id="rd-forks"></span></div>
+      <div class="stat-row"><span class="sk">Open issues</span><span class="sv" id="rd-issues"></span></div>
+      <div class="stat-row"><span class="sk">Language</span><span class="sv c" id="rd-lang"></span></div>
+      <div class="stat-row"><span class="sk">Size</span><span class="sv" id="rd-size"></span></div>
+      <div class="stat-row"><span class="sk">Branch</span><span class="sv" id="rd-branch"></span></div>
+      <div class="s-label" style="margin-top:16px">CONTRIBUTORS</div>
+      <div id="contrib-list"></div>
+    </div>
+  </div>
+
+  <div id="empty">
+    <div class="et">GITHUB UNIVERSE</div>
+    <div class="es">Search a username or owner/repo to begin</div>
+  </div>
+
+  <div id="hud">
+    <div class="hpill active" data-view="galaxy">◉ GALAXY</div>
+    <div class="hpill" data-view="solar">◎ SOLAR</div>
+    <div class="hpill" data-view="network">⬡ NETWORK</div>
+    <div class="hpill" data-view="timeline">⏱ TIMELINE</div>
+  </div>
+</div>
+
+<div id="tip"><div class="tn" id="tn"></div><div class="tr" id="tr1"></div><div class="tr" id="tr2"></div></div>
+<div id="toast"></div>
+
+<div id="xr-overlay">
+  <div id="xr-hud">
+    <strong>XR MODE ACTIVE</strong>
+    Move your head to look around<br>
+    Gaze at nodes · Use controller trigger to select
+    <br><button id="xr-exit-btn">EXIT XR</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ── LANG COLORS ─────────────────────────────────────────────────────────
+const LC={JavaScript:'#f1e05a',TypeScript:'#3178c6',Python:'#3572A5',Rust:'#dea584',
+  Go:'#00ADD8',Java:'#b07219','C++':'#f34b7d',C:'#888888',Ruby:'#701516',PHP:'#4F5D95',
+  Swift:'#F05138',Kotlin:'#A97BFF','C#':'#178600',Shell:'#89e051',HTML:'#e34c26',
+  CSS:'#563d7c',Vue:'#41b883',Dart:'#00B4AB',Scala:'#c22d40',Lua:'#000080',
+  R:'#198CE7',Elixir:'#6e4a7e',default:'#4a6fa5'};
+const lc=l=>LC[l]||LC.default;
+
+// ── THREE SETUP ──────────────────────────────────────────────────────────
+const canvas=document.getElementById('three-canvas');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(window.innerWidth,window.innerHeight);
+renderer.setClearColor(0x050811,1);
+renderer.shadowMap.enabled=false;
+// Enable XR
+if(renderer.xr){renderer.xr.enabled=true;}
+
+const scene=new THREE.Scene();
+scene.fog=new THREE.FogExp2(0x050811,0.004);
+
+const camera=new THREE.PerspectiveCamera(60,window.innerWidth/window.innerHeight,0.1,2000);
+camera.position.set(0,20,120);
+camera.lookAt(0,0,0);
+
+window.addEventListener('resize',()=>{
+  renderer.setSize(window.innerWidth,window.innerHeight);
+  camera.aspect=window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+});
+
+// ── STARS ────────────────────────────────────────────────────────────────
+const starGeo=new THREE.BufferGeometry();
+const NSTARS=3000;
+const sPos=new Float32Array(NSTARS*3);
+const sSz=new Float32Array(NSTARS);
+for(let i=0;i<NSTARS;i++){
+  sPos[i*3]=(Math.random()-.5)*3000;
+  sPos[i*3+1]=(Math.random()-.5)*3000;
+  sPos[i*3+2]=(Math.random()-.5)*3000;
+  sSz[i]=Math.random()*2+.4;
+}
+starGeo.setAttribute('position',new THREE.BufferAttribute(sPos,3));
+starGeo.setAttribute('size',new THREE.BufferAttribute(sSz,1));
+const starMat=new THREE.ShaderMaterial({
+  uniforms:{time:{value:0}},
+  vertexShader:`attribute float size;uniform float time;varying float vS;
+    void main(){vS=size;vec4 mv=modelViewMatrix*vec4(position,1.);
+    gl_PointSize=size*(300./-mv.z);gl_Position=projectionMatrix*mv;}`,
+  fragmentShader:`varying float vS;
+    void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;
+    float a=(1.-d*2.)*min(vS*.5,.9);gl_FragColor=vec4(1.,1.,1.,a);}`,
+  transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
+});
+scene.add(new THREE.Points(starGeo,starMat));
+
+// ── LIGHTS ───────────────────────────────────────────────────────────────
+scene.add(new THREE.AmbientLight(0x112244,1.4));
+const dLight=new THREE.DirectionalLight(0x00ffe7,.5);
+dLight.position.set(1,2,1);scene.add(dLight);
+const pLight=new THREE.PointLight(0x00ffe7,2,220);
+scene.add(pLight);
+
+// ── STATE ────────────────────────────────────────────────────────────────
+let nodes=[];
+let lineObjs=[];
+let currentView='galaxy';
+let currentMode='profile';
+let profileData=null;
+let reposData=[];
+let selectedRepo=null;
+let hoveredNode=null;
+let xrSession=null;
+const clock=new THREE.Clock();
+
+// ── ORBIT CAMERA CONTROLS ────────────────────────────────────────────────
+let isDown=false,lastMX=0,lastMY=0;
+let camTheta=0.3,camPhi=0.25,camRadius=120;
+let tTheta=0.3,tPhi=0.25,tRadius=120;
+let fX=0,fY=0,fZ=0;
+
+function updateCam(){
+  camTheta+=(tTheta-camTheta)*.07;
+  camPhi+=(tPhi-camPhi)*.07;
+  camRadius+=(tRadius-camRadius)*.07;
+  camPhi=Math.max(-1.15,Math.min(1.15,camPhi));
+  camRadius=Math.max(12,Math.min(320,camRadius));
+  camera.position.x=fX+camRadius*Math.cos(camPhi)*Math.sin(camTheta);
+  camera.position.y=fY+camRadius*Math.sin(camPhi);
+  camera.position.z=fZ+camRadius*Math.cos(camPhi)*Math.cos(camTheta);
+  camera.lookAt(fX,fY,fZ);
+}
+
+canvas.addEventListener('mousedown',e=>{isDown=true;lastMX=e.clientX;lastMY=e.clientY;canvas.style.cursor='grabbing';});
+canvas.addEventListener('mouseup',()=>{isDown=false;canvas.style.cursor='grab';});
+canvas.addEventListener('mouseleave',()=>{isDown=false;});
+canvas.addEventListener('mousemove',e=>{
+  if(isDown){
+    tTheta-=(e.clientX-lastMX)*.006;
+    tPhi+=(e.clientY-lastMY)*.006;
+  }
+  lastMX=e.clientX;lastMY=e.clientY;
+  doRaycast(e.clientX,e.clientY);
+});
+canvas.addEventListener('wheel',e=>{
+  tRadius=Math.max(12,Math.min(320,tRadius+e.deltaY*.05));
+  e.preventDefault();
+},{passive:false});
+canvas.addEventListener('click',e=>{
+  const h=raycastAt(e.clientX,e.clientY);
+  if(h&&h.data&&h.type==='repo') onNodeClick(h);
+});
+
+// Touch
+let lastTD=0;
+canvas.addEventListener('touchstart',e=>{
+  if(e.touches.length===1){isDown=true;lastMX=e.touches[0].clientX;lastMY=e.touches[0].clientY;}
+  if(e.touches.length===2) lastTD=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+},{passive:true});
+canvas.addEventListener('touchmove',e=>{
+  if(e.touches.length===1&&isDown){
+    tTheta-=(e.touches[0].clientX-lastMX)*.006;
+    tPhi+=(e.touches[0].clientY-lastMY)*.006;
+    lastMX=e.touches[0].clientX;lastMY=e.touches[0].clientY;
+  }
+  if(e.touches.length===2){
+    const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+    tRadius=Math.max(12,Math.min(320,tRadius-(d-lastTD)*.12));
+    lastTD=d;
+  }
+},{passive:true});
+canvas.addEventListener('touchend',()=>{isDown=false;});
+
+// ── RAYCASTING ───────────────────────────────────────────────────────────
+const raycaster=new THREE.Raycaster();
+raycaster.params.Mesh={};
+
+function raycastAt(cx,cy){
+  const rect=canvas.getBoundingClientRect();
+  const ndc=new THREE.Vector2(
+    ((cx-rect.left)/rect.width)*2-1,
+    -((cy-rect.top)/rect.height)*2+1
+  );
+  raycaster.setFromCamera(ndc,camera);
+  const meshes=nodes.map(n=>n.mesh).filter(Boolean);
+  if(!meshes.length) return null;
+  const hits=raycaster.intersectObjects(meshes,false);
+  if(!hits.length) return null;
+  return nodes.find(n=>n.mesh===hits[0].object)||null;
+}
+
+function doRaycast(cx,cy){
+  const h=raycastAt(cx,cy);
+  if(h){hoveredNode=h;showTip(cx,cy,h);canvas.style.cursor='pointer';}
+  else{hoveredNode=null;hideTip();canvas.style.cursor=isDown?'grabbing':'grab';}
+}
+
+// ── TOOLTIP ──────────────────────────────────────────────────────────────
+const tip=document.getElementById('tip');
+function showTip(x,y,node){
+  const d=node.data;
+  document.getElementById('tn').textContent=node.label;
+  if(d&&d.stargazers_count!==undefined){
+    document.getElementById('tr1').innerHTML=`Stars <span>⭐ ${(d.stargazers_count||0).toLocaleString()}</span>`;
+    document.getElementById('tr2').innerHTML=`${d.language||'—'} · Forks <span>${d.forks_count||0}</span>`;
+  } else if(d&&d.followers!==undefined){
+    document.getElementById('tr1').innerHTML=`Followers <span>${(d.followers||0).toLocaleString()}</span>`;
+    document.getElementById('tr2').innerHTML=`Repos <span>${d.public_repos||0}</span>`;
+  } else {
+    document.getElementById('tr1').innerHTML=`Language cluster`;
+    document.getElementById('tr2').innerHTML='';
+  }
+  tip.style.left=(x+14)+'px';tip.style.top=(y-10)+'px';
+  tip.classList.add('show');
+}
+function hideTip(){tip.classList.remove('show');}
+
+// ── TOAST ────────────────────────────────────────────────────────────────
+let toastT;
+function toast(msg,type='err'){
+  const el=document.getElementById('toast');
+  el.textContent=msg;el.className='show '+type;
+  clearTimeout(toastT);toastT=setTimeout(()=>el.className='',3800);
+}
+
+// ── SCENE HELPERS ────────────────────────────────────────────────────────
+function clearScene3D(){
+  nodes.forEach(n=>{
+    if(!n.mesh)return;
+    scene.remove(n.mesh);
+    n.mesh.geometry.dispose();
+    n.mesh.material.dispose();
+  });
+  lineObjs.forEach(l=>{scene.remove(l);l.geometry.dispose();l.material.dispose();});
+  nodes=[];lineObjs=[];
+}
+
+function mkSphere(r,hexCol,emI=0.85){
+  const col=new THREE.Color(hexCol);
+  const geo=new THREE.SphereGeometry(r,20,14);
+  const mat=new THREE.MeshStandardMaterial({
+    color:col,emissive:col,emissiveIntensity:emI,
+    roughness:.25,metalness:.45,transparent:true,opacity:.93
+  });
+  return new THREE.Mesh(geo,mat);
+}
+
+function mkLine(p1,p2,col,op=0.15){
+  const geo=new THREE.BufferGeometry().setFromPoints([p1,p2]);
+  const mat=new THREE.LineBasicMaterial({color:col,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false});
+  const l=new THREE.Line(geo,mat);
+  scene.add(l);lineObjs.push(l);
+  return l;
+}
+
+function mkOrbitRing(r,tiltX=0,tiltZ=0){
+  const pts=[];
+  for(let i=0;i<=80;i++){const a=(i/80)*Math.PI*2;pts.push(new THREE.Vector3(Math.cos(a)*r,0,Math.sin(a)*r));}
+  const geo=new THREE.BufferGeometry().setFromPoints(pts);
+  const mat=new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.06,blending:THREE.AdditiveBlending,depthWrite:false});
+  const ring=new THREE.Line(geo,mat);
+  ring.rotation.x=tiltX;ring.rotation.z=tiltZ;
+  scene.add(ring);lineObjs.push(ring);
+}
+
+function starSize(repo){return Math.max(1.2,Math.min(4.8,1.5+Math.log((repo.stargazers_count||0)+1)*.7));}
+
+// ── 4 VIEWS ──────────────────────────────────────────────────────────────
+function buildGalaxy(repos){
+  clearScene3D();
+  // Hub
+  const hub=mkSphere(5.5,0x00ffe7,1.3);hub.position.set(0,0,0);scene.add(hub);
+  nodes.push({mesh:hub,data:profileData,type:'hub',label:profileData?.login||'USER'});
+
+  const arms=3;
+  repos.forEach((repo,i)=>{
+    const arm=i%arms,aBase=(arm/arms)*Math.PI*2;
+    const ti=Math.floor(i/arms);
+    const angle=aBase+ti*.42+(Math.random()-.5)*.28;
+    const r=18+ti*9.5+(Math.random()*4-2);
+    const col=lc(repo.language);
+    const sz=starSize(repo);
+    const mesh=mkSphere(sz,col,.88);
+    const x=Math.cos(angle)*r,y=(Math.random()-.5)*11,z=Math.sin(angle)*r;
+    mesh.position.set(x,y,z);scene.add(mesh);
+    nodes.push({mesh,data:repo,type:'repo',label:repo.name});
+    mkLine(new THREE.Vector3(0,0,0),new THREE.Vector3(x,y,z),new THREE.Color(col),.07);
+  });
+  pLight.color.set(0x00ffe7);
+}
+
+function buildSolar(repos){
+  clearScene3D();
+  const sun=mkSphere(7,0xfbbf24,1.6);sun.position.set(0,0,0);scene.add(sun);
+  nodes.push({mesh:sun,data:profileData,type:'hub',label:profileData?.login||'USER'});
+  pLight.color.set(0xfbbf24);
+
+  repos.slice(0,36).forEach((repo,i)=>{
+    const orbitR=22+i*5.8;
+    const angle=(i/repos.length)*Math.PI*2;
+    const col=lc(repo.language);
+    const sz=Math.max(1,Math.min(3.8,1.2+Math.log((repo.stargazers_count||0)+1)*.6));
+    const mesh=mkSphere(sz,col,.82);
+    const tx=(Math.random()-.5)*.25,tz=(Math.random()-.5)*.25;
+    const x=Math.cos(angle)*orbitR,y=(Math.random()-.5)*3,z=Math.sin(angle)*orbitR;
+    mesh.position.set(x,y,z);scene.add(mesh);
+    mkOrbitRing(orbitR,tx,tz);
+    const speed=.00032/Math.sqrt(orbitR/22);
+    nodes.push({mesh,data:repo,type:'repo',label:repo.name,
+      orbit:{r:orbitR,angle,speed,baseY:y}});
+  });
+}
+
+function buildNetwork(repos){
+  clearScene3D();
+  pLight.color.set(0xa855f7);
+  const langs={};
+  repos.forEach(r=>{const l=r.language||'Other';if(!langs[l])langs[l]=[];langs[l].push(r);});
+  const lkeys=Object.keys(langs);
+
+  const hub=mkSphere(5.5,0x00ffe7,1.3);hub.position.set(0,0,0);scene.add(hub);
+  nodes.push({mesh:hub,data:profileData,type:'hub',label:profileData?.login||'USER'});
+
+  lkeys.forEach((lang,li)=>{
+    const la=(li/lkeys.length)*Math.PI*2,lr=34;
+    const col=lc(lang);
+    const lx=Math.cos(la)*lr,lz=Math.sin(la)*lr;
+    const lhub=mkSphere(3.8,col,1.1);lhub.position.set(lx,0,lz);scene.add(lhub);
+    nodes.push({mesh:lhub,data:null,type:'lang-hub',label:lang});
+    mkLine(new THREE.Vector3(0,0,0),new THREE.Vector3(lx,0,lz),new THREE.Color(col),.13);
+
+    langs[lang].forEach((repo,ri)=>{
+      const a2=(ri/langs[lang].length)*Math.PI*2,r2=10+ri*1.6;
+      const sz=Math.max(.8,Math.min(3,1+Math.log((repo.stargazers_count||0)+1)*.5));
+      const mesh=mkSphere(sz,col,.8);
+      const rx=lx+Math.cos(a2)*r2,ry=(Math.random()-.5)*8,rz=lz+Math.sin(a2)*r2;
+      mesh.position.set(rx,ry,rz);scene.add(mesh);
+      nodes.push({mesh,data:repo,type:'repo',label:repo.name});
+      mkLine(new THREE.Vector3(lx,0,lz),new THREE.Vector3(rx,ry,rz),new THREE.Color(col),.11);
+    });
+  });
+}
+
+function buildTimeline(repos){
+  clearScene3D();
+  pLight.color.set(0xa855f7);
+  const sorted=[...repos].sort((a,b)=>new Date(b.updated_at)-new Date(a.updated_at));
+  const pts=[];
+  sorted.slice(0,45).forEach((repo,i)=>{
+    const col=lc(repo.language);
+    const sz=starSize(repo);
+    const mesh=mkSphere(sz,col,.85);
+    const x=-90+i*4.2,y=Math.sin(i*.75)*12+Math.cos(i*.4)*5,z=(Math.random()-.5)*18;
+    mesh.position.set(x,y,z);scene.add(mesh);
+    nodes.push({mesh,data:repo,type:'repo',label:repo.name});
+    pts.push(new THREE.Vector3(x,y,z));
+  });
+  if(pts.length>1){
+    const curve=new THREE.CatmullRomCurve3(pts);
+    const splinePts=curve.getPoints(200);
+    const geo=new THREE.BufferGeometry().setFromPoints(splinePts);
+    const mat=new THREE.LineBasicMaterial({color:0x00ffe7,transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false});
+    const l=new THREE.Line(geo,mat);scene.add(l);lineObjs.push(l);
+  }
+}
+
+function rebuildScene(repos){
+  switch(currentView){
+    case'galaxy':buildGalaxy(repos);break;
+    case'solar':buildSolar(repos);break;
+    case'network':buildNetwork(repos);break;
+    case'timeline':buildTimeline(repos);break;
+  }
+  fX=0;fY=0;fZ=0;
+  tRadius=120;tPhi=0.25;
+}
+
+// ── NODE CLICK ───────────────────────────────────────────────────────────
+async function onNodeClick(node){
+  if(!node.data||node.type!=='repo') return;
+  const repo=node.data;
+  selectedRepo=repo;
+
+  if(node.mesh){
+    const origEI=node.mesh.material.emissiveIntensity;
+    node.mesh.material.emissiveIntensity=2.5;
+    setTimeout(()=>{if(node.mesh)node.mesh.material.emissiveIntensity=origEI;},350);
+  }
+
+  if(node.mesh){
+    const p=node.mesh.position;
+    fX=p.x;fY=p.y;fZ=p.z;
+    tRadius=32;
+  }
+
+  document.querySelectorAll('.repo-item').forEach(el=>el.classList.remove('sel'));
+  document.querySelectorAll('.rn').forEach(el=>{
+    if(el.textContent===repo.name) el.closest('.repo-item')?.classList.add('sel');
+  });
+
+  const owner=(profileData?.login)||repo.owner?.login;
+  const contribs=await fetchContribs(owner,repo.name).catch(()=>[]);
+  showRepoDetail(repo,contribs);
+  document.getElementById('sec-repos').style.display='';
+}
+
+// ── RENDER LOOP ──────────────────────────────────────────────────────────
+renderer.setAnimationLoop(()=>{
+  const t=clock.getElapsedTime();
+  starMat.uniforms.time.value=t;
+
+  // Animate solar orbits
+  if(currentView==='solar'){
+    nodes.forEach(n=>{
+      if(n.orbit){
+        n.orbit.angle+=n.orbit.speed;
+        n.mesh.position.x=Math.cos(n.orbit.angle)*n.orbit.r;
+        n.mesh.position.z=Math.sin(n.orbit.angle)*n.orbit.r;
+      }
+    });
+  }
+
+  // Hub pulse
+  nodes.forEach(n=>{
+    if(n.type==='hub'&&n.mesh){
+      const s=1+Math.sin(t*2.2)*.07;
+      n.mesh.scale.set(s,s,s);
+    }
+  });
+
+  // Hover/select glow
+  nodes.forEach(n=>{
+    if(!n.mesh?.material) return;
+    const isH=n===hoveredNode;
+    const isS=selectedRepo&&n.data&&n.data.id===selectedRepo.id;
+    const target=isH?2.0:isS?1.6:n.type==='hub'?1.1:.85;
+    n.mesh.material.emissiveIntensity+=(target-n.mesh.material.emissiveIntensity)*.1;
+    // Hover scale
+    const ts=isH?1.25:isS?1.15:1.0;
+    n.mesh.scale.x+=(ts-n.mesh.scale.x)*.12;
+    n.mesh.scale.y+=(ts-n.mesh.scale.y)*.12;
+    n.mesh.scale.z+=(ts-n.mesh.scale.z)*.12;
+  });
+
+  // Float pLight
+  pLight.position.set(Math.sin(t*.4)*40,Math.cos(t*.3)*20,Math.cos(t*.5)*40);
+
+  // Rotate whole scene gently when idle
+  if(!isDown&&!xrSession&&nodes.length>0&&!selectedRepo){
+    tTheta+=.0008;
+  }
+
+  if(!xrSession) updateCam();
+  renderer.render(scene,camera);
+});
+
+// ── WEBXR ────────────────────────────────────────────────────────────────
+let xrReferenceSpace=null;
+
+async function enterXR(){
+  if(!navigator.xr){toast('WebXR not available in this browser','err');return;}
+
+  if(xrSession){exitXR();return;}
+
+  // Try modes in priority order
+  const modes=['immersive-vr','immersive-ar','inline'];
+  let chosenMode=null;
+  for(const m of modes){
+    const ok=await navigator.xr.isSessionSupported(m).catch(()=>false);
+    if(ok){chosenMode=m;break;}
+  }
+  if(!chosenMode){
+    toast('No XR mode supported. Try Chrome/Edge on a VR headset or Android.','err');
+    return;
+  }
+
+  try{
+    const opts=chosenMode==='inline'?{}:{
+      optionalFeatures:['local-floor','bounded-floor','hand-tracking']
+    };
+    xrSession=await navigator.xr.requestSession(chosenMode,opts);
+    renderer.xr.enabled=true;
+    await renderer.xr.setSession(xrSession);
+
+    // Get reference space
+    try{
+      xrReferenceSpace=await xrSession.requestReferenceSpace('local-floor');
+    }catch{
+      xrReferenceSpace=await xrSession.requestReferenceSpace('viewer');
+    }
+
+    xrSession.addEventListener('end',()=>{
+      xrSession=null;xrReferenceSpace=null;
+      renderer.xr.enabled=false;
+      document.getElementById('xr-btn').textContent='⬡ ENTER XR';
+      document.getElementById('xr-btn').classList.remove('active-xr');
+      document.getElementById('xr-overlay').classList.remove('show');
+      toast('XR session ended','ok');
+    });
+
+    document.getElementById('xr-btn').textContent='⬡ EXIT XR';
+    document.getElementById('xr-btn').classList.add('active-xr');
+    document.getElementById('xr-overlay').classList.add('show');
+    toast(`${chosenMode.replace('immersive-','').toUpperCase()} session started`,'ok');
+  }catch(e){
+    toast('XR error: '+e.message,'err');
+    xrSession=null;renderer.xr.enabled=false;
+  }
+}
+
+function exitXR(){if(xrSession)xrSession.end();}
+
+document.getElementById('xr-btn').addEventListener('click',()=>{
+  if(xrSession)exitXR();else enterXR();
+});
+document.getElementById('xr-exit-btn').addEventListener('click',exitXR);
+
+// ── GITHUB API ───────────────────────────────────────────────────────────
+const GH='https://api.github.com';
+async function apiFetch(url){
+  const r=await fetch(GH+url,{headers:{'Accept':'application/vnd.github.v3+json'}});
+  if(!r.ok) throw new Error(`GitHub ${r.status}: ${r.statusText}`);
+  return r.json();
+}
+const fetchProfile=u=>apiFetch(`/users/${u}`);
+const fetchRepos=u=>apiFetch(`/users/${u}/repos?per_page=100&sort=updated`);
+const fetchRepo=(o,n)=>apiFetch(`/repos/${o}/${n}`);
+const fetchContribs=(o,n)=>apiFetch(`/repos/${o}/${n}/contributors?per_page=10`).catch(()=>[]);
+
+// ── SEARCH ───────────────────────────────────────────────────────────────
+async function doSearch(){
+  const raw=document.getElementById('search-input').value.trim();
+  if(!raw) return;
+  document.getElementById('search-btn').disabled=true;
+  document.getElementById('empty').style.display='none';
+  selectedRepo=null;
+
+  const isRepo=currentMode==='repo'||raw.includes('/');
+  const load=document.getElementById('loading');
+  load.classList.remove('hidden');
+  document.getElementById('ltxt').textContent='FETCHING FROM GITHUB';
+
+  try{
+    if(isRepo){
+      const parts=raw.split('/');
+      if(parts.length<2){toast('Use owner/repo format — e.g. torvalds/linux');return;}
+      const[owner,repoName]=parts;
+      const[repo,contribs]=await Promise.all([fetchRepo(owner,repoName),fetchContribs(owner,repoName)]);
+      reposData=[repo];profileData={login:owner};
+      showRepoDetail(repo,contribs);
+      rebuildScene([repo]);
+    } else {
+      const[user,repos]=await Promise.all([fetchProfile(raw),fetchRepos(raw)]);
+      profileData=user;reposData=repos;
+      showProfileSidebar(user,repos);
+      rebuildScene(repos);
+    }
+  }catch(e){toast(e.message,'err');}
+
+  load.classList.add('hidden');
+  document.getElementById('search-btn').disabled=false;
+}
+
+// ── SIDEBAR ──────────────────────────────────────────────────────────────
+function showProfileSidebar(user,repos){
+  document.getElementById('sec-profile').style.display='';
+  document.getElementById('sec-repos').style.display='';
+  document.getElementById('sec-repodetail').style.display='none';
+  document.getElementById('sidebar').classList.add('open');
+
+  document.getElementById('av-img').src=user.avatar_url;
+  document.getElementById('av-name').textContent=user.name||user.login;
+  document.getElementById('av-login').textContent='@'+user.login;
+  document.getElementById('st-repos').textContent=user.public_repos;
+  document.getElementById('st-followers').textContent=(user.followers||0).toLocaleString();
+  document.getElementById('st-following').textContent=user.following;
+  document.getElementById('st-since').textContent=new Date(user.created_at).getFullYear();
+
+  const list=document.getElementById('repo-list');
+  list.innerHTML='';
+  repos.slice(0,40).forEach(repo=>{
+    const d=document.createElement('div');
+    d.className='repo-item';
+    const col=lc(repo.language);
+    d.innerHTML=`<div class="rn">${repo.name}</div><div class="rm">
+      ${repo.language?`<span><span class="ldot" style="background:${col}"></span>${repo.language}</span>`:''}
+      <span>⭐${(repo.stargazers_count||0).toLocaleString()}</span>
+      <span>🍴${repo.forks_count||0}</span></div>`;
+    d.onclick=()=>{
+      const n=nodes.find(nd=>nd.data&&nd.data.id===repo.id);
+      if(n)onNodeClick(n);
+      else onNodeClick({data:repo,type:'repo',label:repo.name,mesh:null});
+    };
+    list.appendChild(d);
+  });
+}
+
+async function showRepoDetail(repo,contribs){
+  document.getElementById('sec-profile').style.display='none';
+  document.getElementById('sec-repodetail').style.display='';
+  document.getElementById('sidebar').classList.add('open');
+
+  document.getElementById('rd-stars').textContent=(repo.stargazers_count||0).toLocaleString();
+  document.getElementById('rd-forks').textContent=(repo.forks_count||0).toLocaleString();
+  document.getElementById('rd-issues').textContent=(repo.open_issues_count||0).toLocaleString();
+  document.getElementById('rd-lang').textContent=repo.language||'—';
+  document.getElementById('rd-size').textContent=repo.size>1024?`${(repo.size/1024).toFixed(1)}MB`:`${repo.size}KB`;
+  document.getElementById('rd-branch').textContent=repo.default_branch||'main';
+
+  const cl=document.getElementById('contrib-list');
+  cl.innerHTML='';
+  (contribs||[]).slice(0,10).forEach(c=>{
+    const d=document.createElement('div');
+    d.className='stat-row';
+    d.innerHTML=`<span class="sk" style="display:flex;align-items:center;gap:6px">
+      <img src="${c.avatar_url}" style="width:18px;height:18px;border-radius:50%">${c.login}</span>
+      <span class="sv">${c.contributions}</span>`;
+    cl.appendChild(d);
+  });
+}
+
+// ── UI EVENTS ────────────────────────────────────────────────────────────
+document.getElementById('search-btn').addEventListener('click',doSearch);
+document.getElementById('search-input').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch();});
+
+document.querySelectorAll('.mode-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');currentMode=btn.dataset.mode;
+    document.getElementById('search-input').placeholder=
+      currentMode==='repo'?'e.g. torvalds/linux':'e.g. torvalds';
+  });
+});
+
+document.querySelectorAll('.hpill').forEach(pill=>{
+  pill.addEventListener('click',()=>{
+    document.querySelectorAll('.hpill').forEach(p=>p.classList.remove('active'));
+    pill.classList.add('active');currentView=pill.dataset.view;
+    if(reposData.length)rebuildScene(reposData);
+  });
+});
+
+// ── INIT ─────────────────────────────────────────────────────────────────
+canvas.style.cursor='grab';
+setTimeout(()=>{
+  document.getElementById('loading').classList.add('hidden');
+},650);
+</script>
+</body>
+</html>
